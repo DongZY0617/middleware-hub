@@ -34,6 +34,8 @@ public class RegistryService {
     private final Map<String, Descriptor> descriptors = new LinkedHashMap<>();
     private final Map<String, Descriptor.Stack> stacks = new LinkedHashMap<>();
     private final List<Map<String, Object>> userServices = new ArrayList<>();
+    private final List<Map<String, Object>> userStacks = new ArrayList<>();
+    private final Set<String> hiddenStacks = new LinkedHashSet<>();
     private volatile long loadedStamp;
 
     public RegistryService(MwhubProperties props) { this.props = props; }
@@ -52,6 +54,7 @@ public class RegistryService {
 
         Path user = userRegistryPath();
         if (Files.exists(user)) loadFile(user, true);
+        hiddenStacks.forEach(stacks::remove);
         loadedStamp = stamp();
     }
 
@@ -60,6 +63,8 @@ public class RegistryService {
         descriptors.clear();
         stacks.clear();
         userServices.clear();
+        userStacks.clear();
+        hiddenStacks.clear();
         load();
     }
 
@@ -107,7 +112,14 @@ public class RegistryService {
             }
             for (Object o : list(root.get("stacks"))) {
                 Descriptor.Stack s = mapper.convertValue(o, Descriptor.Stack.class);
-                if (s.getId() != null) stacks.put(s.getId(), s);
+                if (s.getId() == null) continue;
+                stacks.put(s.getId(), s);
+                if (path.equals(userRegistryPath())) {
+                    userStacks.add(o instanceof Map ? (Map<String, Object>) o : mapper.convertValue(s, Map.class));
+                }
+            }
+            if (path.equals(userRegistryPath())) {
+                hiddenStacks.addAll(strings(root.get("hiddenStacks")));
             }
         } catch (Exception e) {
             System.err.println("[registry] failed to parse " + path + ": " + e.getMessage());
@@ -148,16 +160,55 @@ public class RegistryService {
         descriptors.put(d.getId(), d);
         userServices.removeIf(m -> d.getId().equals(str(m.get("id"))));
         userServices.add(asMap(null, d));
+        saveUserRegistry();
+        return d;
+    }
+
+    /** Create or override a stack; stored in the user registry layer (highest precedence). */
+    public synchronized Descriptor.Stack saveStack(Descriptor.Stack s) {
+        if (s == null || s.getId() == null || s.getId().isBlank()
+                || s.getName() == null || s.getName().isBlank()) {
+            throw new IllegalArgumentException("场景 id 与 name 不能为空");
+        }
+        if (s.getServices() == null || s.getServices().isEmpty()) {
+            throw new IllegalArgumentException("场景至少需要一个服务");
+        }
+        s.setId(s.getId().trim());
+        List<String> unknown = s.getServices().stream().filter(id -> !descriptors.containsKey(id)).toList();
+        if (!unknown.isEmpty()) throw new IllegalArgumentException("场景包含未登记的标识: " + String.join(", ", unknown));
+        if (s.getDescription() == null) s.setDescription("");
+        stacks.put(s.getId(), s);
+        hiddenStacks.remove(s.getId());
+        Map<String, Object> row = mapper.convertValue(s, Map.class);
+        userStacks.removeIf(m -> s.getId().equals(str(m.get("id"))));
+        userStacks.add(row);
+        saveUserRegistry();
+        return s;
+    }
+
+    /** Hide a stack (shipped or local) by writing a tombstone into the user registry. */
+    public synchronized void deleteStack(String id) {
+        if (id == null || !stacks.containsKey(id)) throw new IllegalArgumentException("未知场景: " + id);
+        stacks.remove(id);
+        hiddenStacks.add(id);
+        userStacks.removeIf(m -> id.equals(str(m.get("id"))));
+        saveUserRegistry();
+    }
+
+    private void saveUserRegistry() {
         try {
             Path path = userRegistryPath();
             if (path.getParent() != null) Files.createDirectories(path.getParent());
+            Map<String, Object> root = new LinkedHashMap<>();
+            root.put("services", userServices);
+            root.put("stacks", userStacks);
+            root.put("hiddenStacks", new ArrayList<>(hiddenStacks));
             try (Writer w = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
-                new Yaml().dump(Map.of("services", userServices), w);
+                new Yaml().dump(root, w);
             }
         } catch (IOException e) {
             throw new IllegalStateException("保存用户注册表失败: " + e.getMessage(), e);
         }
-        return d;
     }
 
     public Map<String, Descriptor> descriptors() { return Collections.unmodifiableMap(descriptors); }
@@ -289,6 +340,21 @@ public class RegistryService {
         }
     }
 
+    @SuppressWarnings("unchecked")
     private static List<Object> list(Object o) { return o instanceof List ? (List<Object>) o : List.of(); }
+
+    /** Accept YAML sequences as well as legacy !!set mappings written by SnakeYAML. */
+    private static List<String> strings(Object o) {
+        if (o instanceof Collection<?> c) {
+            return c.stream().filter(Objects::nonNull).map(Object::toString)
+                    .map(String::trim).filter(s -> !s.isEmpty()).toList();
+        }
+        if (o instanceof Map<?, ?> m) {
+            return m.keySet().stream().filter(Objects::nonNull).map(Object::toString)
+                    .map(String::trim).filter(s -> !s.isEmpty()).toList();
+        }
+        return List.of();
+    }
+
     private static String str(Object o) { return o == null ? "" : o.toString(); }
 }

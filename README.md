@@ -27,6 +27,7 @@ Middleware Hub does not install anything and does not touch production. It descr
 - **Pluggable backends** — `local-process`, `windows-service`, `systemd`, `docker` (Compose), `embedded` (status only).
 - **Live console** — SSE-driven state, per-service log tail, operation blocks with command/duration/output, audit timeline persisted in SQLite.
 - **Config generation** — per-stack `application-local.yml` snippet from registry ports and templates.
+- **Stack management** — create, edit, hide/delete stacks from the UI; saved in `~/.mwhub/user-registry.yaml`. `installed` is a descriptor property, not a stack property, so two stacks referencing different descriptor IDs can show different install states.
 - **Read-only local scan** — discovers installed middleware services, binaries on `PATH` and install directories.
 - **Local only by default** — binds `127.0.0.1`, no telemetry, no outbound calls, works offline.
 - **Bilingual UI** — Simplified Chinese and English dictionaries in `src/main/resources/static/i18n/`, switch in the top bar or `?lang=en-US`.
@@ -125,12 +126,15 @@ Three registry layers are merged in order (later wins by `id`):
 | GET | `/api/events` | SSE stream of state and orchestration events |
 | POST | `/api/services/{id}/start` / `stop` | single service |
 | POST | `/api/stacks/{id}/up` / `down` | orchestrate a stack |
+| POST | `/api/stacks` | create or update a stack (persisted to user registry) |
+| DELETE | `/api/stacks/{id}` | hide a stack via user-registry tombstone |
 | GET | `/api/stacks/{id}/config` | generated YAML snippet |
 | GET | `/api/stacks/{id}/topology` | topological order + cycle check |
 | GET | `/api/services/{id}/logs?tail=80` | log tail |
 | GET | `/api/blocks`, `/api/audit` | operation blocks and audit log |
 | GET | `/api/scan` | read-only local scan |
 | POST | `/api/registry` | add a descriptor |
+| POST | `/api/registry/reload` | re-read all registry layers from disk |
 
 ## Configuration
 

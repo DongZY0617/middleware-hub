@@ -27,6 +27,7 @@ Middleware Hub 不负责安装，也不碰生产环境。它用一份份小 YAML
 - **可插拔后端**：`local-process`、`windows-service`、`systemd`、`docker`（Compose）、`embedded`（仅展示）。
 - **实时控制台**：SSE 推送状态、服务日志尾部、操作块（命令/耗时/输出）、SQLite 审计时间线。
 - **配置生成**：按场景生成 `application-local.yml` 片段。
+- **场景管理**：页面可新建、编辑、隐藏/删除场景，写入 `~/.mwhub/user-registry.yaml`。`installed` 属于 descriptor 而非场景，因此引用不同 descriptor 的场景会显示不同安装状态。
 - **只读本机扫描**：发现系统服务、`PATH` 上的二进制与安装目录。
 - **默认仅本机**：只监听 `127.0.0.1`，无遥测、无外联、可离线运行。
 - **中英双语界面**：词典位于 `src/main/resources/static/i18n/`，顶栏切换或使用 `?lang=en-US`。
@@ -83,7 +84,9 @@ docker run --rm -p 127.0.0.1:9080:9080 middleware-hub
 |---|---|---|---|
 | 内置 | `registry/middlewares.yaml` | 是 | 模板与示例场景 |
 | 本机 | `registry/middlewares.local.yaml` | 否 | 你机器上真实的服务 |
-| 用户 | `~/.mwhub/user-registry.yaml` | 否 | 页面「登记 descriptor」写入 |
+| 用户 | `~/.mwhub/user-registry.yaml` | 否 | 页面「登记 descriptor」与场景管理写入 |
+
+三层按 `id` 合并覆盖；场景只是一组 descriptor `id` 的列表，`installed` 是 descriptor 的属性。页面隐藏内置场景时会在用户层写入 `hiddenStacks` 墓碑，不修改仓库自带的 YAML，升级时也不会被覆盖。
 
 ## 后端适配器
 

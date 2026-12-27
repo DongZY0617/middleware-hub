@@ -147,4 +147,28 @@ public class ApiController {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "error", e.getMessage()));
         }
     }
+
+    @PostMapping("/stacks")
+    public ResponseEntity<Map<String, Object>> saveStack(@RequestBody Descriptor.Stack stack) {
+        try {
+            Descriptor.Stack saved = registry.saveStack(stack);
+            store.audit("local", "保存场景", saved.getId(), String.join(", ", saved.getServices()));
+            sse.publish(Map.of("type", "state", "id", saved.getId(), "title", "场景已保存", "detail", saved.getName()));
+            return ResponseEntity.ok(Map.of("ok", true, "id", saved.getId()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/stacks/{id}")
+    public ResponseEntity<Map<String, Object>> deleteStack(@PathVariable String id) {
+        try {
+            registry.deleteStack(id);
+            store.audit("local", "删除场景", id, "");
+            sse.publish(Map.of("type", "state", "id", id, "title", "场景已删除", "detail", id));
+            return ResponseEntity.ok(Map.of("ok", true, "id", id));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "error", e.getMessage()));
+        }
+    }
 }

@@ -148,4 +148,52 @@ class RegistryServiceTest {
         assertFalse(registry.get("mysql").isInstalled());
         assertFalse(registry.maybeReload());
     }
+
+    @Test
+    void stackChangesPersistAndCanHideShippedStacks() throws Exception {
+        Path base = tmp.resolve("base.yaml");
+        Files.writeString(base, """
+                services: []
+                templates:
+                  - id: mysql
+                    name: MySQL
+                    backend: docker
+                    healthCheck: { type: tcp }
+                  - id: redis
+                    name: Redis
+                    backend: docker
+                    healthCheck: { type: tcp }
+                stacks:
+                  - id: basic
+                    name: Basic
+                    services: [mysql, redis]
+                """);
+        Path user = tmp.resolve("user.yaml");
+        MwhubProperties props = new MwhubProperties();
+        props.setRegistryPath(base.toString());
+        props.setLocalRegistryPath(tmp.resolve("none.yaml").toString());
+        props.setUserRegistryPath(user.toString());
+
+        RegistryService first = new RegistryService(props);
+        first.load();
+        Descriptor.Stack custom = new Descriptor.Stack();
+        custom.setId("custom");
+        custom.setName("Custom");
+        custom.setServices(List.of("mysql"));
+        first.saveStack(custom);
+        first.deleteStack("basic");
+        assertTrue(Files.exists(user));
+
+        RegistryService second = new RegistryService(props);
+        second.load();
+        assertNull(second.stacks().get("basic"));
+        assertEquals("Custom", second.stacks().get("custom").getName());
+        assertEquals(List.of("mysql"), second.stacks().get("custom").getServices());
+
+        Descriptor.Stack bad = new Descriptor.Stack();
+        bad.setId("bad");
+        bad.setName("Bad");
+        bad.setServices(List.of("unknown-service"));
+        assertThrows(IllegalArgumentException.class, () -> second.saveStack(bad));
+    }
 }
