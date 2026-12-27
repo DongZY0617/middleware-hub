@@ -37,9 +37,7 @@ public class WindowsServiceAdapter implements ServiceAdapter {
         String name = svc(d);
         if (isRunning(d)) return;
         String out = run("sc", "start", name);
-        if (out.toLowerCase().contains("failed") || out.toLowerCase().contains("失败")) {
-            throw new IllegalStateException("sc start " + name + " 失败: " + out.trim());
-        }
+        if (failed(out)) throw failure("sc start", name, out);
         waitForState(name, "RUNNING");
     }
 
@@ -47,8 +45,24 @@ public class WindowsServiceAdapter implements ServiceAdapter {
     public void stop(Descriptor d) throws Exception {
         String name = svc(d);
         if (!isRunning(d)) return;
-        run("sc", "stop", name);
+        String out = run("sc", "stop", name);
+        if (failed(out)) throw failure("sc stop", name, out);
         waitForState(name, "STOPPED");
+    }
+
+    private static boolean failed(String out) {
+        String low = out.toLowerCase();
+        if (low.contains("1062") || out.contains("尚未启动")) return false; // already stopped
+        return low.contains("failed") || out.contains("失败");
+    }
+
+    private static boolean accessDenied(String out) {
+        return out.contains("拒绝访问") || out.toLowerCase().contains("access is denied") || out.contains("失败 5");
+    }
+
+    private static IllegalStateException failure(String action, String name, String out) {
+        String hint = accessDenied(out) ? "（需要管理员权限：请以管理员身份运行 Middleware Hub）" : "";
+        return new IllegalStateException(action + " " + name + " 失败" + hint + ": " + out.trim());
     }
 
     private void waitForState(String name, String target) throws Exception {
