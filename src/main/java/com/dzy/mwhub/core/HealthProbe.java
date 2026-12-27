@@ -55,7 +55,7 @@ public class HealthProbe {
                 }
                 case "cli": {
                     if (h.getCommand() == null || h.getCommand().isBlank()) return "cli 探针未配置 command";
-                    Process p = new ProcessBuilder("cmd", "/c", h.getCommand()).redirectErrorStream(true).start();
+                    Process p = cliProcess(h.getCommand()).redirectErrorStream(true).start();
                     String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
                     boolean finished = p.waitFor(5, TimeUnit.SECONDS);
                     if (!finished) { p.destroyForcibly(); return "cli 探针超时: " + h.getCommand(); }
@@ -74,6 +74,44 @@ public class HealthProbe {
         } catch (Exception e) {
             return "探针异常 (" + type + "): " + e.getMessage();
         }
+    }
+
+    /**
+     * Build the process for a cli probe. Commands without shell syntax are split into an
+     * argument vector and executed directly, so quoted executable paths with spaces work on
+     * every platform. Commands that rely on a shell (pipes, redirection, &&) go through
+     * cmd /c on Windows and sh -c elsewhere.
+     */
+    static ProcessBuilder cliProcess(String command) {
+        boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        boolean needsShell = command.contains("|") || command.contains("&&") || command.contains("&")
+                || command.contains(">") || command.contains("<") || command.contains(";");
+        java.util.List<String> tokens = tokenize(command);
+        if (!needsShell && !tokens.isEmpty()) {
+            return new ProcessBuilder(tokens);
+        }
+        return windows ? new ProcessBuilder("cmd", "/c", command) : new ProcessBuilder("sh", "-c", command);
+    }
+
+    static java.util.List<String> tokenize(String command) {
+        java.util.List<String> tokens = new java.util.ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inQuotes = false;
+        boolean hasToken = false;
+        for (int i = 0; i < command.length(); i++) {
+            char c = command.charAt(i);
+            if (c == '"') {
+                inQuotes = !inQuotes;
+                hasToken = true;
+            } else if (Character.isWhitespace(c) && !inQuotes) {
+                if (hasToken) { tokens.add(cur.toString()); cur.setLength(0); hasToken = false; }
+            } else {
+                cur.append(c);
+                hasToken = true;
+            }
+        }
+        if (hasToken) tokens.add(cur.toString());
+        return tokens;
     }
 
     private String describe(Descriptor d) {
