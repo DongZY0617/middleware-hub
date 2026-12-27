@@ -1,5 +1,9 @@
 # Middleware Hub
 
+[![CI](https://github.com/DongZY0617/middleware-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/DongZY0617/middleware-hub/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Java 17+](https://img.shields.io/badge/Java-17%2B-orange)
+
 **给 Java 开发者用的本地中间件控制台 —— MySQL、Redis、Kafka、Nacos、Seata、XXL-JOB、Elasticsearch、Nginx、Tomcat 等。**
 
 Middleware Hub 不负责安装，也不碰生产环境。它用一份份小 YAML 描述你电脑上已有的服务，按依赖顺序启停，用真实健康探针代替 `sleep`，并把这些散落各处的服务收进一个克制、键盘优先的控制台。
@@ -25,20 +29,51 @@ Middleware Hub 不负责安装，也不碰生产环境。它用一份份小 YAML
 - **配置生成**：按场景生成 `application-local.yml` 片段。
 - **只读本机扫描**：发现系统服务、`PATH` 上的二进制与安装目录。
 - **默认仅本机**：只监听 `127.0.0.1`，无遥测、无外联、可离线运行。
+- **中英双语界面**：词典位于 `src/main/resources/static/i18n/`，顶栏切换或使用 `?lang=en-US`。
+
+## 界面截图
+
+以下截图来自演示注册表（`scripts/demo/demo-registry.yaml`），未触碰任何真实服务。
+
+| 服务页（中文） | 服务页（英文） | 配置双视图 |
+|---|---|---|
+| ![服务页 中文](docs/screenshots/console-services-zh.png) | ![服务页 English](docs/screenshots/console-services-en.png) | ![配置](docs/screenshots/console-config-zh.png) |
+
+复现方式：
+
+```bash
+java -jar target/middleware-hub-0.1.0.jar --server.port=9081 \
+  --mwhub.local-registry-path=scripts/demo/demo-registry.yaml \
+  --mwhub.user-registry-path=scripts/demo/.demo-user-registry.yaml \
+  --mwhub.db-path=scripts/demo/.demo.db
+```
 
 ## 快速开始
 
 环境要求：**JDK 17+**、**Maven 3.9+**（Docker 可选，仅在使用 `backend: docker` 时需要）。
 
 ```bash
-git clone <repo-url> middleware-hub
+git clone https://github.com/DongZY0617/middleware-hub.git
 cd middleware-hub
-mvn -B package -DskipTests
+mvn -B package
 java -jar target/middleware-hub-0.1.0.jar
 # 浏览器打开 http://127.0.0.1:9080/
 ```
 
 首次启动时注册表里只有模板：在「注册表」页点 **扫描本机服务**，或把 `registry/middlewares.local.example.yaml` 复制为 `registry/middlewares.local.yaml` 并填写本机路径。该文件已被 `.gitignore` 忽略，不会把个人机器信息提交进仓库。
+
+### Docker
+
+```bash
+docker build -t middleware-hub .
+docker run --rm -p 127.0.0.1:9080:9080 middleware-hub
+```
+
+镜像主要用于预览控制台和纯 Docker 场景。容器里只能控制它够得着的东西：挂载 `/var/run/docker.sock` 与 compose 文件后可管理 `backend: docker` 的服务；`windows-service`、`systemd`、`local-process` 仍需直接运行 jar。发布端口时建议写 `-p 127.0.0.1:9080:9080`，保持仅本机可访问。
+
+## 国际化
+
+界面文案位于 `src/main/resources/static/i18n/zh-CN.json` 与 `en-US.json`，`i18n.js` 是约 60 行、零依赖的运行时。可通过顶栏按钮、`?lang=` 参数或浏览器语言切换。CI 会运行 `node scripts/check-i18n.js` 校验两份词典键与占位符一致。后端返回的 API 与审计消息目前仍为中文，计划在 v0.2 接入。
 
 ## 注册表分层
 

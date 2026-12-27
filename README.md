@@ -1,5 +1,9 @@
 # Middleware Hub
 
+[![CI](https://github.com/DongZY0617/middleware-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/DongZY0617/middleware-hub/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Java 17+](https://img.shields.io/badge/Java-17%2B-orange)
+
 **A local console for the middleware that Java developers start every day — MySQL, Redis, Kafka, Nacos, Seata, XXL-JOB, Elasticsearch, Nginx, Tomcat and friends.**
 
 Middleware Hub does not install anything and does not touch production. It describes the services already on your machine with small YAML descriptors, starts and stops them in dependency order, waits for real health probes instead of `sleep`, and gives you one calm, keyboard-first console instead of ten scattered folders and batch scripts.
@@ -25,20 +29,51 @@ Middleware Hub does not install anything and does not touch production. It descr
 - **Config generation** — per-stack `application-local.yml` snippet from registry ports and templates.
 - **Read-only local scan** — discovers installed middleware services, binaries on `PATH` and install directories.
 - **Local only by default** — binds `127.0.0.1`, no telemetry, no outbound calls, works offline.
+- **Bilingual UI** — Simplified Chinese and English dictionaries in `src/main/resources/static/i18n/`, switch in the top bar or `?lang=en-US`.
+
+## Screenshots
+
+Captured from the demo registry (`scripts/demo/demo-registry.yaml`) — no real services were touched.
+
+| Services (zh-CN) | Services (en-US) | Config dual view |
+|---|---|---|
+| ![Services zh-CN](docs/screenshots/console-services-zh.png) | ![Services en-US](docs/screenshots/console-services-en.png) | ![Config](docs/screenshots/console-config-zh.png) |
+
+To reproduce:
+
+```bash
+java -jar target/middleware-hub-0.1.0.jar --server.port=9081 \
+  --mwhub.local-registry-path=scripts/demo/demo-registry.yaml \
+  --mwhub.user-registry-path=scripts/demo/.demo-user-registry.yaml \
+  --mwhub.db-path=scripts/demo/.demo.db
+```
 
 ## Quick start
 
 Requirements: **JDK 17+**, **Maven 3.9+** (Docker optional, only if you use `backend: docker`).
 
 ```bash
-git clone <repo-url> middleware-hub
+git clone https://github.com/DongZY0617/middleware-hub.git
 cd middleware-hub
-mvn -B package -DskipTests
+mvn -B package
 java -jar target/middleware-hub-0.1.0.jar
 # open http://127.0.0.1:9080/
 ```
 
-First run: the registry contains only templates. Click **扫描本机服务** in the Registry page, or copy `registry/middlewares.local.example.yaml` to `registry/middlewares.local.yaml` and fill in your paths. `middlewares.local.yaml` is git-ignored so your machine details never reach a commit.
+First run: the registry contains only templates. Click **扫描本机服务 / Scan local machine** in the Registry page, or copy `registry/middlewares.local.example.yaml` to `registry/middlewares.local.yaml` and fill in your paths. `middlewares.local.yaml` is git-ignored so your machine details never reach a commit.
+
+### Docker
+
+```bash
+docker build -t middleware-hub .
+docker run --rm -p 127.0.0.1:9080:9080 middleware-hub
+```
+
+The image is a convenience for previewing the console and for Docker-only setups. It can only control what is reachable from inside the container: mount `/var/run/docker.sock` and your compose files to manage `backend: docker` services, but `windows-service`, `systemd` and `local-process` descriptors need the native jar. Publish with `-p 127.0.0.1:9080:9080` to keep the port host-local.
+
+## Internationalisation
+
+UI strings live in `src/main/resources/static/i18n/zh-CN.json` and `en-US.json`; `i18n.js` is a ~60-line runtime with no dependencies. Pick a language with the top-bar toggle, the `?lang=` query parameter, or your browser locale. Run `node scripts/check-i18n.js` (also part of CI) to verify both dictionaries stay in sync. API and audit messages from the backend are still Chinese-only — tracked for v0.2.
 
 ## Descriptor
 
