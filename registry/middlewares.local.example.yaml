@@ -16,6 +16,9 @@ services:
     stop: "sc stop Redis"
     healthCheck:
       type: cli
+      # cli 探针通过 cmd /c（Linux/macOS 为 sh -c）执行。
+      # 如果命令不在 PATH 上，请写绝对路径并用引号包住整个路径，例如：
+      # command: '"C:\Program Files\Redis\redis-cli.exe" -h 127.0.0.1 -p 6379 ping'
       command: "redis-cli -h 127.0.0.1 -p 6379 ping"
       expect: "PONG"
     dependsOn: []
