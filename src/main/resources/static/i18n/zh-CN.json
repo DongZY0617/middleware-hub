@@ -122,6 +122,7 @@
   "registry.filterPlaceholder": "筛选注册项…",
   "registry.scan": "扫描本机服务",
   "registry.add": "登记 descriptor",
+  "registry.reload": "重载注册表",
   "registry.source": "来源：registry/middlewares.yaml + ~/.mwhub/user-registry.yaml",
 
   "detail.status": "状态",
@@ -162,5 +163,6 @@
   "pal.keyDetail": "↵ 详情",
 
   "toast.submitted": "已提交：{path}",
+  "toast.reloaded": "已重载注册表",
   "toast.failed": "操作失败：{msg}"
 }

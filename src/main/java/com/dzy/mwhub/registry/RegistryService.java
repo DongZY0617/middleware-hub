@@ -34,6 +34,7 @@ public class RegistryService {
     private final Map<String, Descriptor> descriptors = new LinkedHashMap<>();
     private final Map<String, Descriptor.Stack> stacks = new LinkedHashMap<>();
     private final List<Map<String, Object>> userServices = new ArrayList<>();
+    private volatile long loadedStamp;
 
     public RegistryService(MwhubProperties props) { this.props = props; }
 
@@ -51,7 +52,41 @@ public class RegistryService {
 
         Path user = userRegistryPath();
         if (Files.exists(user)) loadFile(user, true);
+        loadedStamp = stamp();
     }
+
+    /** Re-read every registry layer from disk. Safe to call at runtime. */
+    public synchronized void reload() {
+        descriptors.clear();
+        stacks.clear();
+        userServices.clear();
+        load();
+    }
+
+    /** Reload automatically when a registry file changed on disk since the last load. */
+    public synchronized boolean maybeReload() {
+        if (stamp() == loadedStamp) return false;
+        reload();
+        return true;
+    }
+
+    /** Last-modified/size fingerprint of the three registry files. */
+    private long stamp() {
+        long s = 17;
+        for (Path p : new Path[]{resolve(props.getRegistryPath()), resolve(props.getLocalRegistryPath()), userRegistryPath()}) {
+            if (p == null) continue;
+            try {
+                s = s * 31 + p.hashCode();
+                if (Files.exists(p)) s = s * 31 + Files.getLastModifiedTime(p).toMillis() + Files.size(p);
+            } catch (Exception ignored) { }
+        }
+        return s;
+    }
+
+    /** Defensive copies so callers can iterate without holding the registry lock. */
+    public synchronized Map<String, Descriptor> snapshotDescriptors() { return new LinkedHashMap<>(descriptors); }
+
+    public synchronized List<Descriptor.Stack> snapshotStacks() { return new ArrayList<>(stacks.values()); }
 
     @SuppressWarnings("unchecked")
     private void loadFile(Path path, boolean override) {

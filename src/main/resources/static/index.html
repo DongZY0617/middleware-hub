@@ -246,7 +246,7 @@ async function renderAudit(){
 }
 function renderRegistry(){
   const list=state.services.filter(s=>!regQuery||(s.descriptor.id+s.descriptor.name+s.descriptor.home).toLowerCase().includes(regQuery.toLowerCase()));
-  let html='<div class="inline-tools"><input id="rq" placeholder="'+esc(t('registry.filterPlaceholder'))+'" value="'+esc(regQuery)+'" style="width:220px"><button class="sm" id="btn-scan">'+t('registry.scan')+'</button><button class="sm" id="btn-add">'+t('registry.add')+'</button><span class="hint">'+t('registry.source')+'</span></div>';
+  let html='<div class="inline-tools"><input id="rq" placeholder="'+esc(t('registry.filterPlaceholder'))+'" value="'+esc(regQuery)+'" style="width:220px"><button class="sm" id="btn-scan">'+t('registry.scan')+'</button><button class="sm" id="btn-add">'+t('registry.add')+'</button><button class="sm" id="btn-reload">'+t('registry.reload')+'</button><span class="hint">'+t('registry.source')+'</span></div>';
   const kind=list.length?'ok':'filtered-empty';
   if(kind!=='ok'){$('body').innerHTML=html+emptyState(kind,state.services.length);bindEmpty(kind);restoreFocus('rq');return}
   html+='<table class="tbl"><thead><tr><th style="width:70px">'+t('th.id')+'</th><th style="width:150px">'+t('th.name')+'</th><th style="width:120px">'+t('th.backend')+'</th><th style="width:70px">'+t('th.port')+'</th><th>'+t('th.path')+'</th><th style="width:90px">'+t('th.status')+'</th></tr></thead><tbody>';
@@ -255,6 +255,7 @@ function renderRegistry(){
   $('body').innerHTML=html;
   const ri=$('rq');ri.oninput=e=>{regQuery=e.target.value;regFocus=e.target.selectionStart;renderRegistry()};
   $('btn-scan').onclick=scanLocal;$('btn-add').onclick=openAddModal;
+  $('btn-reload').onclick=async()=>{try{await api('/api/registry/reload',{method:'POST'});toast(t('toast.reloaded'));await refresh()}catch(e){toast(t('toast.failed',{msg:e.message}))}};
   bindRows();restoreFocus('rq');
 }
 function bindRows(){

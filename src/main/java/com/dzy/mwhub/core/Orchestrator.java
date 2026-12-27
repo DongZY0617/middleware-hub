@@ -269,9 +269,22 @@ public class Orchestrator {
         }
     }
 
+    /** Align runtime states with the current registry after a reload. */
+    public void syncRegistry() {
+        Set<String> ids = registry.descriptors().keySet();
+        states.keySet().retainAll(ids);
+        lastStatusSync.keySet().retainAll(ids);
+        registry.descriptors().forEach((id, d) -> states.computeIfAbsent(id, k -> {
+            RuntimeState x = new RuntimeState();
+            x.status = d.isInstalled() ? "STOPPED" : "NOT_INSTALLED";
+            return x;
+        }));
+    }
+
     public Map<String, Object> snapshot() {
+        if (registry.maybeReload()) syncRegistry();
         List<Map<String, Object>> services = new ArrayList<>();
-        registry.descriptors().forEach((id, d) -> {
+        registry.snapshotDescriptors().forEach((id, d) -> {
             RuntimeState st = states.computeIfAbsent(id, k -> {
                 RuntimeState x = new RuntimeState();
                 x.status = d.isInstalled() ? "STOPPED" : "NOT_INSTALLED";
@@ -307,7 +320,7 @@ public class Orchestrator {
 
         Map<String, Object> snap = new LinkedHashMap<>();
         snap.put("services", services);
-        snap.put("stacks", new ArrayList<>(registry.stacks().values()));
+        snap.put("stacks", registry.snapshotStacks());
         snap.put("metrics", metrics);
         snap.put("serverTime", new SimpleDateFormat("HH:mm:ss").format(new Date()));
         return snap;

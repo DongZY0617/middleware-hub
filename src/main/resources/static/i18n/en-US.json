@@ -122,6 +122,7 @@
   "registry.filterPlaceholder": "Filter registry…",
   "registry.scan": "Scan local machine",
   "registry.add": "Add descriptor",
+  "registry.reload": "Reload registry",
   "registry.source": "Source: registry/middlewares.yaml + ~/.mwhub/user-registry.yaml",
 
   "detail.status": "Status",
@@ -162,5 +163,6 @@
   "pal.keyDetail": "↵ details",
 
   "toast.submitted": "Submitted: {path}",
+  "toast.reloaded": "Registry reloaded",
   "toast.failed": "Action failed: {msg}"
 }

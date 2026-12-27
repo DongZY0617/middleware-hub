@@ -108,4 +108,44 @@ class RegistryServiceTest {
         d.setBackend("magic");
         assertThrows(IllegalArgumentException.class, () -> registry.add(d));
     }
+
+    @Test
+    void reloadsWhenLocalFileChanges() throws Exception {
+        Path base = tmp.resolve("base.yaml");
+        Files.writeString(base, """
+                services: []
+                templates:
+                  - id: mysql
+                    name: MySQL
+                    backend: docker
+                    port: 3306
+                    healthCheck: { type: tcp }
+                stacks: []
+                """);
+        Path local = tmp.resolve("local.yaml");
+        Files.writeString(local, """
+                services:
+                  - id: mysql
+                    name: MySQL
+                    backend: windows-service
+                    installed: true
+                    port: 3306
+                    healthCheck: { type: tcp }
+                """);
+
+        MwhubProperties props = new MwhubProperties();
+        props.setRegistryPath(base.toString());
+        props.setLocalRegistryPath(local.toString());
+        props.setUserRegistryPath(tmp.resolve("user.yaml").toString());
+        RegistryService registry = new RegistryService(props);
+        registry.load();
+        assertTrue(registry.get("mysql").isInstalled());
+        assertFalse(registry.maybeReload());
+
+        Files.writeString(local, "services: []\n");
+        Files.setLastModifiedTime(local, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 2000));
+        assertTrue(registry.maybeReload());
+        assertFalse(registry.get("mysql").isInstalled());
+        assertFalse(registry.maybeReload());
+    }
 }

@@ -132,4 +132,19 @@ public class ApiController {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "error", e.getMessage()));
         }
     }
+
+    @PostMapping("/registry/reload")
+    public ResponseEntity<Map<String, Object>> reloadRegistry() {
+        try {
+            registry.reload();
+            orchestrator.syncRegistry();
+            store.audit("local", "重载注册表", "registry", "");
+            sse.publish(Map.of("type", "state", "id", "registry", "title", "重载注册表", "detail", "注册表已从磁盘重新加载"));
+            return ResponseEntity.ok(Map.of("ok", true,
+                    "services", registry.snapshotDescriptors().size(),
+                    "stacks", registry.snapshotStacks().size()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "error", e.getMessage()));
+        }
+    }
 }
