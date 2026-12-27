@@ -1,0 +1,82 @@
+# 复制为 registry/middlewares.local.yaml 并填写你本机的真实路径（该文件已被 .gitignore 忽略）。
+# 也可以直接使用界面上的「扫描本机服务 / 登记 descriptor」，工作台会自动写入 ~/.mwhub/user-registry.yaml。
+
+services:
+  # 示例 1：Windows 服务
+  - id: redis-local
+    name: Redis
+    category: 缓存
+    version: "7.2"
+    backend: windows-service
+    installed: true
+    serviceName: Redis
+    port: 6379
+    home: "C:/tools/redis"
+    start: "sc start Redis"
+    stop: "sc stop Redis"
+    healthCheck:
+      type: cli
+      command: "redis-cli -h 127.0.0.1 -p 6379 ping"
+      expect: "PONG"
+    dependsOn: []
+    configTemplate: |
+      spring.data.redis.host: 127.0.0.1
+      spring.data.redis.port: 6379
+
+  # 示例 2：Linux systemd 服务
+  - id: nginx-systemd
+    name: Nginx
+    category: 网关
+    version: "1.24"
+    backend: systemd
+    installed: true
+    serviceName: nginx
+    port: 80
+    home: "/etc/nginx"
+    start: "systemctl start nginx"
+    stop: "systemctl stop nginx"
+    healthCheck:
+      type: tcp
+    dependsOn: []
+
+  # 示例 3：Docker Compose 服务
+  - id: kafka
+    name: Kafka
+    category: 消息队列
+    version: "3.6 (KRaft)"
+    backend: docker
+    installed: true
+    composeFile: "deploy/docker-compose.yml"
+    composeService: kafka
+    port: 9092
+    healthCheck:
+      type: tcp
+    dependsOn: []
+    configTemplate: |
+      spring.kafka.bootstrap-servers: 127.0.0.1:9092
+
+  # 示例 4：本机进程（解压版）
+  - id: nacos-local
+    name: Nacos
+    category: 注册配置
+    version: "2.2.3"
+    backend: local-process
+    installed: true
+    port: 8848
+    home: "D:/dev/nacos-2.2.3"
+    start: "startup.cmd -m standalone"
+    stop: ""
+    healthCheck:
+      type: http
+      url: "http://127.0.0.1:8848/nacos/v1/ns/operator/metrics"
+      expectStatus: 200
+    dependsOn: []
+    adminUrl: "http://127.0.0.1:8848/nacos"
+    configTemplate: |
+      spring.cloud.nacos.server-addr: 127.0.0.1:8848
+
+stacks:
+  - id: my-dev
+    name: 我的本地栈
+    description: 按项目自定义
+    services: [redis-local, nacos-local]

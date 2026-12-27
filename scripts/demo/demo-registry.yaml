@@ -1,0 +1,81 @@
+# Demo data for README screenshots and UI work.
+# It is NEVER loaded by default; opt in explicitly:
+#
+#   java -jar target/middleware-hub-0.1.0.jar \
+#     --server.port=9081 \
+#     --mwhub.local-registry-path=scripts/demo/demo-registry.yaml \
+#     --mwhub.user-registry-path=scripts/demo/.demo-user-registry.yaml \
+#     --mwhub.db-path=scripts/demo/.demo.db
+#
+# Overrides a few shipped templates with `installed: true` and a small stack,
+# so the console shows a mix of Ready / Stopped / Not installed states without
+# touching real services on your machine.
+
+services:
+  - id: mysql
+    name: MySQL
+    category: 数据库
+    version: 8.4
+    backend: docker
+    installed: true
+    port: 3306
+    home: "."
+    composeFile: deploy/docker-compose.yml
+    composeService: mysql
+    configTemplate: |
+      spring.datasource.url: jdbc:mysql://127.0.0.1:3306/your_db
+      spring.datasource.username: root
+    healthCheck: { type: tcp }
+
+  - id: redis
+    name: Redis
+    category: 缓存
+    version: 7.4
+    backend: docker
+    installed: true
+    port: 6379
+    home: "."
+    composeFile: deploy/docker-compose.yml
+    composeService: redis
+    configTemplate: |
+      spring.data.redis.host: 127.0.0.1
+      spring.data.redis.port: 6379
+    healthCheck: { type: tcp }
+
+  - id: kafka
+    name: Kafka
+    category: 消息队列
+    version: 3.7
+    backend: docker
+    installed: true
+    port: 9092
+    home: "."
+    composeFile: deploy/docker-compose.yml
+    composeService: kafka
+    dependsOn: [redis]
+    configTemplate: |
+      spring.kafka.bootstrap-servers: 127.0.0.1:9092
+    healthCheck: { type: tcp }
+
+  - id: quartz
+    name: Quartz
+    category: 任务调度
+    version: 3.9.2
+    backend: embedded
+    installed: true
+    port: 0
+    home: ""
+    configTemplate: |
+      spring.quartz.job-store-type: jdbc
+    healthCheck: { type: host-application }
+
+stacks:
+  - id: basic-dev
+    name: 本地开发栈
+    description: 数据库、缓存与内嵌调度器
+    services: [mysql, redis, quartz]
+
+  - id: microservice-dev
+    name: 微服务全链路栈
+    description: 数据库、缓存、消息队列与调度
+    services: [mysql, redis, kafka, quartz]

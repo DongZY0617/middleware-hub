@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Middleware Hub</title>
+<style>
+:root{--bg:#0e1012;--surface:#16171c;--surface-2:#1e1f25;--raised:#24252c;--line:rgba(255,255,255,.075);--line-strong:rgba(255,255,255,.14);--fg:#eceef2;--fg-muted:#8a8f98;--fg-subtle:#5c616b;--accent:#5e6ad2;--accent-fg:#fff;--ok:#4cb782;--warn:#d99b3c;--err:#e05a5a;--idle:#6b7280;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,monospace;--sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+[data-mode="light"]{--bg:#f7f7f8;--surface:#efeff1;--surface-2:#e8e8ec;--raised:#fff;--line:rgba(20,22,30,.10);--line-strong:rgba(20,22,30,.18);--fg:#16171c;--fg-muted:#5c616b;--fg-subtle:#8a8f98;--ok:#23875b;--warn:#b57b18;--err:#c93b3b;--idle:#8a8f98}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.5 var(--sans)}
+button,input,select{font:inherit;color:inherit}button{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:6px;padding:5px 10px;cursor:pointer;transition:background .16s ease-out,border-color .16s ease-out}button:hover{background:var(--raised);border-color:var(--fg-subtle)}button:disabled{opacity:.4;cursor:not-allowed}button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}button.ghost{background:none;border-color:transparent;color:var(--fg-muted)}button.ghost:hover{color:var(--fg);background:var(--surface-2)}button.sm{padding:3px 8px;font-size:12px;border-radius:4px}kbd{font:10px var(--mono);color:var(--fg-subtle);border:1px solid var(--line-strong);border-radius:3px;padding:1px 4px}
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.topbar{height:48px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}.brand i{width:14px;height:14px;border:1.5px solid var(--accent);border-radius:3px;display:inline-block;position:relative}.brand i::after{content:"";position:absolute;inset:3px;background:var(--accent);border-radius:1px}
+.scene-sel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;max-width:190px}
+.cmdk-bar{flex:0 1 340px;display:flex;align-items:center;gap:8px;padding:5px 10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;color:var(--fg-muted);text-align:left;font-size:12.5px}.cmdk-bar:hover{border-color:var(--fg-subtle)}.cmdk-bar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacer{flex:1}.workspace{flex:1;display:flex;min-height:0}
+.sidebar{width:196px;flex:none;border-right:1px solid var(--line);padding:14px 8px;display:flex;flex-direction:column;color:var(--fg-muted)}.sidebar.collapsed{width:50px}
+.side-group{font-size:11px;color:var(--fg-subtle);padding:10px 10px 6px}
+.nav{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;font-size:12.5px}.nav:hover{background:var(--surface);color:var(--fg)}.nav.on{background:var(--surface-2);color:var(--fg);font-weight:500}.nav svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6}.nav .cnt{margin-left:auto;font:10.5px var(--mono);color:var(--fg-subtle)}
+.sidebar.collapsed .nav span,.sidebar.collapsed .side-group,.sidebar.collapsed .side-foot{display:none}.sidebar.collapsed .nav{justify-content:center;padding:8px 0}
+.side-foot{margin-top:auto;border-top:1px solid var(--line);padding:10px 8px 2px;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--fg-subtle)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.page-head{padding:20px 24px 0;flex:none}.page-head h1{font-size:17px;font-weight:600;margin:0}.page-head p{margin:4px 0 0;color:var(--fg-muted);font-size:12.5px}.head-actions{margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.strip{display:flex;margin:16px 24px 0;border:1px solid var(--line);border-radius:6px;background:var(--surface);flex:none;overflow:auto}.strip-item{padding:10px 16px;border-right:1px solid var(--line);min-width:118px}.strip-item:last-child{border-right:none}.strip-l{font-size:11px;color:var(--fg-subtle)}.strip-v{font:500 17px var(--mono);font-variant-numeric:tabular-nums;margin-top:2px}
+.body-scroll{flex:1;overflow-y:auto;padding:16px 24px 32px}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}.tbl th{text-align:left;font-weight:500;color:var(--fg-subtle);font-size:11px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl td{padding:0 10px;height:36px;border-bottom:1px solid var(--line);vertical-align:middle}.tbl tbody tr:hover{background:var(--surface)}.tbl tbody tr.sel{background:var(--surface-2)}.tbl tbody tr:last-child td{border-bottom:none}.tbl .num{font-family:var(--mono);font-variant-numeric:tabular-nums}.tbl .act{text-align:right;white-space:nowrap}.muted{color:var(--fg-muted)}
+.name-cell{font-weight:500;display:flex;align-items:center;gap:8px}.ver{font:11px var(--mono);color:var(--fg-subtle);font-weight:400}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.st svg{width:13px;height:13px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}.st-ok{color:var(--ok)}.st-boot{color:var(--warn)}.st-err{color:var(--err)}.st-idle{color:var(--fg-muted)}
+.tag{font:10.5px var(--mono);color:var(--fg-muted);border:1px solid var(--line-strong);border-radius:4px;padding:1px 6px;white-space:nowrap}.actions{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
+.inline-tools{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.inline-tools input,.inline-tools select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:12px;outline:none}
+.hint{font:11px var(--mono);color:var(--fg-subtle)}
+.empty{padding:48px 20px;max-width:480px}.empty h2{font-size:15px;margin:0 0 6px}.empty p{color:var(--fg-muted);margin:0 0 16px;font-size:12.5px}.empty .cli{font:11.5px var(--mono);color:var(--fg-subtle);margin-top:12px}.empty .cli code{color:var(--fg-muted)}
+.skeleton{height:36px;background:var(--surface);border-bottom:1px solid var(--line);animation:sk 1.2s ease-in-out infinite alternate}@keyframes sk{to{background:var(--surface-2)}}
+.block{border:1px solid var(--line);border-radius:6px;margin-bottom:8px;background:var(--surface)}.block-head{position:sticky;top:0;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.block-cmd{font:12px var(--mono)}.block-meta{font:11px var(--mono);color:var(--fg-subtle);margin-left:auto;white-space:nowrap}.block-out{font:11.5px/1.65 var(--mono);color:var(--fg-muted);padding:10px 12px;margin:0;white-space:pre-wrap;overflow:auto;max-height:180px}.block.collapsed .block-out{display:none}
+.dual{display:grid;grid-template-columns:minmax(240px,1fr) minmax(280px,1.2fr);gap:16px}.pane{border:1px solid var(--line);border-radius:6px;background:var(--surface)}.pane-h{padding:9px 12px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--fg-muted);display:flex;justify-content:space-between;align-items:center}.pane-b{padding:10px 12px}.opt-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}.opt-row:last-child{border-bottom:none}.opt-row .svc-n{flex:1}.code{font:11.5px/1.75 var(--mono);white-space:pre;overflow:auto;margin:0}
+.detail{width:0;flex:none;border-left:1px solid var(--line);background:var(--bg);overflow-y:auto;transition:width .18s ease-out}.detail.open{width:340px}.detail-in{padding:18px 16px;width:340px}.detail h2{font-size:15px;margin:0}.detail .sub{font:11px var(--mono);color:var(--fg-subtle);margin:3px 0 14px}.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px}.kv span:first-child{color:var(--fg-subtle)}.kv span:last-child{font:11.5px var(--mono);text-align:right}.d-sec{margin-top:18px}.d-sec-t{font-size:11px;color:var(--fg-subtle);padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:8px}.d-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:60}.mask.show{display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
+.palette{width:min(680px,92vw);background:var(--raised);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 16px 48px rgba(0,0,0,.35);overflow:hidden}.pal-in{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}.pal-in input{flex:1;background:none;border:none;outline:none;font-size:14px}.pal-cols{display:grid;grid-template-columns:1fr 210px;max-height:380px}.pal-list{overflow-y:auto;border-right:1px solid var(--line)}.pal-row{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;font-size:12.5px}.pal-row:hover,.pal-row.cur{background:var(--surface-2)}.pal-row .t{flex:1}.pal-row .s{color:var(--fg-subtle);font-size:11px}.pal-side{padding:10px 12px;color:var(--fg-subtle);font-size:11.5px}
+.modal{width:min(440px,92vw);background:var(--raised);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 16px 48px rgba(0,0,0,.35);padding:18px 20px;align-self:center;margin:auto}.modal h3{margin:0 0 12px;font-size:14px}.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fg label{display:block;font-size:11px;color:var(--fg-muted);margin-bottom:3px}.fg input,.fg select{width:100%;background:var(--bg);border:1px solid var(--line-strong);border-radius:4px;padding:5px 8px;font-size:12px}.modal .row{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--raised);border:1px solid var(--line-strong);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.3);padding:9px 12px;font-size:12px;display:none;align-items:center;gap:12px;z-index:80}.toast.show{display:flex}.toast button{padding:2px 7px;font-size:11px}
+@media(max-width:900px){.dual{grid-template-columns:1fr}.detail.open{position:fixed;right:0;top:48px;bottom:0;width:100%;z-index:50}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><i></i>MWHUB</div>
+    <select class="scene-sel" id="scene-sel"></select>
+    <button class="cmdk-bar" id="cmdk-open"><span data-i18n="cmdk.placeholder"></span><kbd>⌘K</kbd></button>
+    <div class="spacer"></div>
+    <span class="hint" id="conn" data-i18n="conn.connecting"></span>
+    <button class="ghost sm" id="btn-lang">EN</button>
+    <button class="ghost sm" id="btn-mode"></button>
+    <button class="primary" id="btn-up" data-i18n="btn.up"></button>
+  </header>
+  <div class="workspace">
+    <nav class="sidebar" id="sidebar">
+      <div class="side-group" data-i18n="group.workspace"></div>
+      <div class="nav on" data-v="services"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><rect x="3" y="11" width="18" height="5" rx="1"/><rect x="3" y="18" width="18" height="3" rx="1"/></svg><span data-i18n="nav.services"></span><span class="cnt" id="cnt-svc"></span></div>
+      <div class="nav" data-v="scenes"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span data-i18n="nav.scenes"></span><span class="cnt" id="cnt-scene"></span></div>
+      <div class="nav" data-v="topology"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 7l4 9M17 7l-4 9"/></svg><span data-i18n="nav.topology"></span></div>
+      <div class="nav" data-v="config"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span data-i18n="nav.config"></span></div>
+      <div class="nav" data-v="blocks"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="13" width="18" height="6" rx="1"/></svg><span data-i18n="nav.blocks"></span></div>
+      <div class="nav" data-v="audit"><svg viewBox="0 0 24 24"><path d="M12 3v9l5 3"/><circle cx="12" cy="12" r="9"/></svg><span data-i18n="nav.audit"></span></div>
+      <div class="nav" data-v="registry"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="nav.registry"></span><span class="cnt" id="cnt-reg"></span></div>
+      <div class="side-foot"><button class="ghost sm" id="btn-collapse" data-i18n="side.collapse"></button><button class="ghost sm" id="btn-help" data-i18n="side.help"></button></div>
+    </nav>
+    <main class="main">
+      <div class="page-head">
+        <h1 id="h-title" data-i18n="meta.services.t"></h1><p id="h-desc" data-i18n="meta.services.d"></p>
+        <div class="head-actions" id="h-actions"></div>
+      </div>
+      <div class="strip" id="strip"></div>
+      <div class="body-scroll" id="body"></div>
+    </main>
+    <aside class="detail" id="detail"></aside>
+  </div>
+</div>
+<div class="mask" id="pal-mask"><div class="palette">
+  <div class="pal-in"><span class="hint">&gt;</span><input id="pal-q" data-i18n-placeholder="cmdk.palettePlaceholder" autocomplete="off"><kbd>ESC</kbd></div>
+  <div class="pal-cols"><div class="pal-list" id="pal-list"></div><div class="pal-side" id="pal-side"></div></div>
+</div></div>
+<div class="mask" id="modal-mask"><div class="modal" id="modal-box"></div></div>
+<div class="toast" id="toast"><span id="toast-msg"></span></div>
+<script src="/i18n.js"></script>
+<script type="module">
+const $=id=>document.getElementById(id);
+await I18n.load();
+I18n.applyStatic();
+const t=I18n.t;
+let state=null,scene='',view='services',query='',regQuery='',qFocus=null,regFocus=null,detailId=null,palItems=[],palIdx=0,eventLog=[],loadError='',configYaml='';
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const ICON={ok:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',boot:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',idle:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>'};
+function syncLabels(){
+  $('btn-lang').textContent=I18n.lang==='zh-CN'?'EN':'中文';
+  $('btn-mode').textContent=document.documentElement.dataset.mode==='dark'?t('btn.light'):t('btn.dark');
+  const collapsed=$('sidebar').classList.contains('collapsed');
+  $('btn-collapse').textContent=collapsed?t('side.expand'):t('side.collapse');
+}
+function svcOf(id){return state.services.find(x=>x.descriptor.id===id)}
+function curScene(){return state.stacks.find(s=>s.id===scene)}
+function toast(m){$('toast-msg').textContent=m;$('toast').classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>$('toast').classList.remove('show'),3500)}
+async function api(path,opt){
+  const r=await fetch(path,opt);const data=await r.json().catch(()=>({}));
+  if(!r.ok||data.ok===false)throw new Error(data.error||('HTTP '+r.status));
+  return data;
+}
+async function post(path){try{await api(path,{method:'POST'});toast(t('toast.submitted',{path}));await refresh()}catch(e){toast(t('toast.failed',{msg:e.message}))}}
+async function refresh(){
+  try{
+    state=await api('/api/state');loadError='';$('conn').textContent=t('conn.connected',{time:state.serverTime});
+    if(!state.stacks.some(s=>s.id===scene))scene=state.stacks[0]?.id||'';
+    $('scene-sel').innerHTML=state.stacks.map(s=>'<option value="'+s.id+'" '+(s.id===scene?'selected':'')+'>'+esc(s.name)+'</option>').join('');
+    render();
+  }catch(e){loadError=e.message;$('conn').textContent=t('conn.failed');render()}
+}
+function statusCell(s){
+  const map={RUNNING:'ok',STARTING:'boot',STOPPING:'boot',FAILED:'err',STOPPED:'idle',NOT_INSTALLED:'idle'};
+  const k=map[s.status]||'idle';
+  const lbl=t('status.'+s.status);
+  return '<span class="st st-'+k+'">'+ICON[k]+esc(lbl.startsWith('status.')?s.status:lbl)+'</span>';
+}
+function backendName(b){const k='backend.'+b,v=t(k);return v===k?b:v}
+function meta(){return [t('meta.'+view+'.t'),t('meta.'+view+'.d')]}
+function restoreFocus(id){
+  const pos=id==='q'?qFocus:regFocus;if(pos===null)return;
+  if(id==='q')qFocus=null;else regFocus=null;
+  const el=$(id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}
+}
+function emptyState(kind,metaText){
+  if(kind==='loading')return [1,2,3,4,5].map(()=>'<div class="skeleton"></div>').join('');
+  let h,p,btn,cmd;
+  if(kind==='filtered-empty'){h=t('empty.filtered.h',{q:esc(query||regQuery)});p=t('empty.filtered.p',{n:metaText});btn=t('empty.filtered.btn');cmd=t('empty.filtered.cmd')}
+  else if(kind==='empty'){h=t('empty.none.h');p=t('empty.none.p');btn=t('empty.none.btn');cmd=t('empty.none.cmd')}
+  else{h=t('empty.error.h');p=loadError||t('empty.error.p');btn=t('empty.error.btn');cmd=t('empty.error.cmd')}
+  return '<div class="empty"><h2>'+h+'</h2><p>'+esc(p)+'</p><button class="primary" id="empty-btn">'+btn+'</button><div class="cli">'+t('empty.cli')+' <code>'+cmd+'</code></div></div>';
+}
+function bindEmpty(kind){
+  const b=$('empty-btn');if(!b)return;
+  b.onclick=()=>{if(kind==='filtered-empty'){query='';regQuery='';render()}else if(kind==='empty'){view='registry';render()}else refresh()};
+}
+function renderChrome(){
+  document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===view));
+  $('cnt-svc').textContent=state.services.length;$('cnt-scene').textContent=state.stacks.length;$('cnt-reg').textContent=state.services.length;
+  const [ti,de]=meta();$('h-title').textContent=ti;$('h-desc').textContent=de;
+  const m=state.metrics;
+  $('strip').innerHTML=[['strip.running',m.running+' / '+m.installed],['strip.memory',(m.memoryMb/1024).toFixed(2)+' GB'],['strip.ports',m.listeningPorts],['strip.lastReady',m.lastReadyMs?(m.lastReadyMs/1000).toFixed(1)+' s':'—']]
+    .map(([k,v])=>'<div class="strip-item"><div class="strip-l">'+t(k)+'</div><div class="strip-v">'+v+'</div></div>').join('');
+  $('h-actions').innerHTML=view==='services'?'<span class="hint">'+t('strip.currentStack',{name:esc(curScene()?.name||'—')})+'</span><button class="sm" id="btn-stop-all">'+t('btn.stopAll')+'</button>':'';
+  const b=$('btn-stop-all');if(b)b.onclick=()=>post('/api/stacks/'+encodeURIComponent(scene)+'/down');
+}
+function render(){
+  if(!state){$('body').innerHTML=emptyState('loading');return}
+  renderChrome();
+  ({services:renderServices,scenes:renderScenes,topology:renderTopology,config:renderConfig,blocks:renderBlocks,audit:renderAudit,registry:renderRegistry}[view])();
+  renderDetail();
+}
+function renderServices(){
+  const cur=curScene();if(!cur){$('body').innerHTML=emptyState('empty',0);bindEmpty('empty');return}
+  const list=cur.services.map(svcOf).filter(Boolean).filter(s=>!query||(s.descriptor.name+s.descriptor.id+s.descriptor.backend).toLowerCase().includes(query.toLowerCase()));
+  let html='<div class="inline-tools"><input id="q" placeholder="'+esc(t('services.filterPlaceholder'))+'" value="'+esc(query)+'" style="width:260px"><span class="hint">'+t('services.hint')+'</span></div>';
+  const kind=loadError?'error':(list.length?'ok':(query?'filtered-empty':'empty'));
+  if(kind!=='ok'){$('body').innerHTML=html+emptyState(kind,cur.services.length);bindEmpty(kind);restoreFocus('q');return}
+  html+='<table class="tbl"><thead><tr><th style="width:96px">'+t('th.status')+'</th><th style="width:160px">'+t('th.service')+'</th><th style="width:118px">'+t('th.backend')+'</th><th style="width:72px">'+t('th.port')+'</th><th>'+t('th.depends')+'</th><th style="width:72px">'+t('th.memory')+'</th><th style="width:180px">'+t('th.probe')+'</th><th class="act" style="width:130px">'+t('th.actions')+'</th></tr></thead><tbody>';
+  list.forEach(s=>{
+    const d=s.descriptor,canStart=d.installed&&s.status!=='RUNNING'&&s.status!=='STARTING';
+    const canStop=s.status==='RUNNING'&&d.backend!=='embedded';
+    const info=s.lastError||s.probeMessage||'—';
+    html+='<tr data-id="'+d.id+'" class="'+(detailId===d.id?'sel':'')+'"><td>'+statusCell(s)+'</td>'
+      +'<td><div class="name-cell">'+esc(d.name)+'<span class="ver">'+esc(d.version)+'</span></div></td>'
+      +'<td><span class="tag">'+esc(backendName(d.backend))+'</span></td>'
+      +'<td class="num">'+(d.port||'—')+'</td>'
+      +'<td class="muted">'+(d.dependsOn.length?d.dependsOn.join(', '):'—')+'</td>'
+      +'<td class="num">'+(d.memoryMb?d.memoryMb+' MB':'—')+'</td>'
+      +'<td class="muted" style="font:11px var(--mono);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(info)+'">'+esc(info)+'</td>'
+      +'<td class="act"><div class="actions">'
+      +(d.installed?'<button class="sm" data-act="start" data-id="'+d.id+'" '+(canStart?'':'disabled')+'>'+t('btn.start')+'</button><button class="sm" data-act="stop" data-id="'+d.id+'" '+(canStop?'':'disabled')+'>'+t('btn.stop')+'</button>':'<button class="sm ghost" data-act="detail" data-id="'+d.id+'">'+t('btn.installGuide')+'</button>')
+      +'</div></td></tr>';
+  });
+  html+='</tbody></table>';
+  $('body').innerHTML=html;
+  $('q').oninput=e=>{query=e.target.value;qFocus=e.target.selectionStart;render()};
+  bindRows();restoreFocus('q');
+}
+function renderScenes(){
+  let html='<table class="tbl"><thead><tr><th style="width:44px">'+t('th.index')+'</th><th style="width:170px">'+t('th.name')+'</th><th>'+t('th.description')+'</th><th style="width:80px">'+t('th.count')+'</th><th class="act" style="width:160px">'+t('th.actions')+'</th></tr></thead><tbody>';
+  state.stacks.forEach((s,i)=>{
+    html+='<tr><td class="num muted">'+String(i+1).padStart(2,'0')+'</td><td><div class="name-cell">'+esc(s.name)+'</div></td><td class="muted">'+esc(s.description)+'</td><td class="num">'+s.services.length+'</td>'
+      +'<td class="act"><div class="actions"><button class="sm" data-sc="'+s.id+'">'+t(s.id===scene?'btn.current':'btn.switch')+'</button><button class="sm ghost" data-up="'+s.id+'">'+t('btn.start')+'</button></div></td></tr>';
+  });
+  html+='</tbody></table>';
+  $('body').innerHTML=html;
+  document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{scene=b.dataset.sc;render()});
+  document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>post('/api/stacks/'+encodeURIComponent(b.dataset.up)+'/up'));
+}
+async function renderTopology(){
+  try{
+    const r=await api('/api/stacks/'+encodeURIComponent(scene)+'/topology');
+    const list=r.order.map(svcOf).filter(Boolean);
+    let html='<table class="tbl"><thead><tr><th style="width:44px">'+t('th.index')+'</th><th style="width:160px">'+t('th.service')+'</th><th>'+t('th.healthProbe')+'</th><th style="width:130px">'+t('th.status')+'</th></tr></thead><tbody>';
+    list.forEach((s,i)=>html+='<tr data-id="'+s.descriptor.id+'"><td class="num muted">'+(i+1)+'</td><td>'+esc(s.descriptor.name)+'</td><td class="muted">'+esc(s.descriptor.healthCheck.type+' · '+(s.descriptor.healthCheck.command||s.descriptor.healthCheck.url||s.descriptor.port))+'</td><td>'+statusCell(s)+'</td></tr>');
+    html+='</tbody></table><div class="hint" style="margin-top:10px">'+t('topology.note',{cycles:!r.cycles?t('topology.pass'):t('topology.cycle')})+'</div>';
+    $('body').innerHTML=html;bindRows();
+  }catch(e){$('body').innerHTML=emptyState('error',0);bindEmpty('error')}
+}
+async function renderConfig(){
+  try{
+    const r=await api('/api/stacks/'+encodeURIComponent(scene)+'/config');configYaml=r.yaml;
+    const ids=[...new Set((curScene()?.services||[]).map(id=>svcOf(id)?.descriptor.name))];
+    let left='';ids.forEach(n=>{if(n)left+='<div class="opt-row"><input type="checkbox" data-inc="'+esc(n)+'" checked><span class="svc-n">'+esc(n)+'</span></div>'});
+    $('body').innerHTML='<div class="dual"><div class="pane"><div class="pane-h"><span>'+t('config.include')+'</span><span class="hint">'+t('config.includeHint')+'</span></div><div class="pane-b">'+left+'</div></div>'
+      +'<div class="pane"><div class="pane-h"><span>application-local.yml</span><button class="sm" id="cfg-copy">'+t('btn.copy')+'</button></div><div class="pane-b"><pre class="code" id="cfg-code">'+esc(configYaml)+'</pre></div></div></div>';
+    document.querySelectorAll('[data-inc]').forEach(c=>c.onchange=()=>{
+      const on=new Set(Array.from(document.querySelectorAll('[data-inc]:checked')).map(x=>x.dataset.inc));
+      const lines=configYaml.split('\n');let out=[],show=false;
+      lines.forEach(l=>{if(l.startsWith('# ')&&!l.startsWith('# '+curScene().name)){show=on.has(l.slice(2).split(' (')[0]);}if(show||l.startsWith('# '+curScene().name)||!l.trim())out.push(l)});
+      $('cfg-code').textContent=out.join('\n').trimEnd()+'\n';
+    });
+    $('cfg-copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('cfg-code').textContent);toast(t('toast.configCopied'))};
+  }catch(e){$('body').innerHTML=emptyState('error',0);bindEmpty('error')}
+}
+async function renderBlocks(){
+  try{
+    const r=await api('/api/blocks?limit=30');
+    let html='<div class="hint" style="margin-bottom:10px">'+t('blocks.note')+'</div>';
+    if(!r.items.length){html+=emptyState('empty',0);$('body').innerHTML=html;bindEmpty('empty');return}
+    r.items.forEach((b,i)=>{
+      html+='<div class="block" data-b="'+i+'"><div class="block-head"><span class="block-cmd">'+esc(b.command)+'</span><span class="block-meta">'+esc(b.ts)+' · '+b.durationMs+'ms · '+esc(b.status)+'</span>'
+        +'<button class="sm ghost" data-fold="'+i+'">'+t('btn.fold')+'</button><button class="sm ghost" data-copy="'+i+'">'+t('btn.copy')+'</button></div><pre class="block-out">'+esc(b.output||'')+'</pre></div>';
+    });
+    $('body').innerHTML=html;
+    document.querySelectorAll('[data-fold]').forEach(x=>x.onclick=()=>x.closest('.block').classList.toggle('collapsed'));
+    document.querySelectorAll('[data-copy]').forEach(x=>x.onclick=()=>{const b=r.items[+x.dataset.copy];navigator.clipboard&&navigator.clipboard.writeText(b.command+'\n'+(b.output||''));toast(t('toast.copied'))});
+  }catch(e){$('body').innerHTML=emptyState('error',0);bindEmpty('error')}
+}
+async function renderAudit(){
+  try{
+    const r=await api('/api/audit?limit=60');
+    let html='<table class="tbl"><thead><tr><th style="width:90px">'+t('th.time')+'</th><th style="width:90px">'+t('th.actor')+'</th><th style="width:140px">'+t('th.action')+'</th><th style="width:140px">'+t('th.target')+'</th><th>'+t('th.detail')+'</th></tr></thead><tbody>';
+    r.items.forEach(a=>html+='<tr><td class="num muted">'+esc(a.ts)+'</td><td class="muted">'+esc(a.actor)+'</td><td>'+esc(a.action)+'</td><td class="num">'+esc(a.target)+'</td><td class="muted" style="font:11px var(--mono)">'+esc((a.detail||'').slice(0,120))+'</td></tr>');
+    html+='</tbody></table>';
+    $('body').innerHTML=html;
+  }catch(e){$('body').innerHTML=emptyState('error',0);bindEmpty('error')}
+}
+function renderRegistry(){
+  const list=state.services.filter(s=>!regQuery||(s.descriptor.id+s.descriptor.name+s.descriptor.home).toLowerCase().includes(regQuery.toLowerCase()));
+  let html='<div class="inline-tools"><input id="rq" placeholder="'+esc(t('registry.filterPlaceholder'))+'" value="'+esc(regQuery)+'" style="width:220px"><button class="sm" id="btn-scan">'+t('registry.scan')+'</button><button class="sm" id="btn-add">'+t('registry.add')+'</button><span class="hint">'+t('registry.source')+'</span></div>';
+  const kind=list.length?'ok':'filtered-empty';
+  if(kind!=='ok'){$('body').innerHTML=html+emptyState(kind,state.services.length);bindEmpty(kind);restoreFocus('rq');return}
+  html+='<table class="tbl"><thead><tr><th style="width:70px">'+t('th.id')+'</th><th style="width:150px">'+t('th.name')+'</th><th style="width:120px">'+t('th.backend')+'</th><th style="width:70px">'+t('th.port')+'</th><th>'+t('th.path')+'</th><th style="width:90px">'+t('th.status')+'</th></tr></thead><tbody>';
+  list.forEach(s=>{const d=s.descriptor;html+='<tr data-id="'+d.id+'"><td class="num muted">'+esc(d.id)+'</td><td class="name-cell">'+esc(d.name)+'<span class="ver">'+esc(d.version)+'</span></td><td><span class="tag">'+esc(backendName(d.backend))+'</span></td><td class="num">'+(d.port||'—')+'</td><td class="num muted">'+esc(d.serviceName?d.svc||d.serviceName:d.home)+'</td><td>'+statusCell(s)+'</td></tr>'});
+  html+='</tbody></table>';
+  $('body').innerHTML=html;
+  const ri=$('rq');ri.oninput=e=>{regQuery=e.target.value;regFocus=e.target.selectionStart;renderRegistry()};
+  $('btn-scan').onclick=scanLocal;$('btn-add').onclick=openAddModal;
+  bindRows();restoreFocus('rq');
+}
+function bindRows(){
+  document.querySelectorAll('tbody tr[data-id]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('button'))return;openDetail(tr.dataset.id)});
+  document.querySelectorAll('[data-act="start"]').forEach(b=>b.onclick=e=>{e.stopPropagation();post('/api/services/'+encodeURIComponent(b.dataset.id)+'/start')});
+  document.querySelectorAll('[data-act="stop"]').forEach(b=>b.onclick=e=>{e.stopPropagation();post('/api/services/'+encodeURIComponent(b.dataset.id)+'/stop')});
+  document.querySelectorAll('[data-act="detail"]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDetail(b.dataset.id)});
+}
+function renderDetail(){
+  const d=$('detail');if(!detailId){d.classList.remove('open');return}
+  const s=svcOf(detailId);if(!s){detailId=null;d.classList.remove('open');return}
+  d.classList.add('open');const x=s.descriptor;
+  const yaml=['id: '+x.id,'name: '+x.name,'backend: '+x.backend,'installed: '+x.installed,x.port?'port: '+x.port:'',x.serviceName?'serviceName: '+x.serviceName:'','home: '+x.home,'start: "'+x.start+'"','healthCheck: '+x.healthCheck.type+(x.healthCheck.command?' · '+x.healthCheck.command:''),'dependsOn: ['+x.dependsOn.join(', ')+']'].filter(Boolean).join('\n');
+  d.innerHTML='<div class="detail-in"><div style="display:flex;justify-content:space-between"><div><h2>'+esc(x.name)+'</h2><div class="sub">'+esc(x.id)+' · '+esc(x.version)+'</div></div><button class="ghost sm" id="d-close">✕</button></div>'
+    +'<div class="kv"><span>'+t('detail.status')+'</span><span>'+statusCell(s)+'</span></div><div class="kv"><span>'+t('detail.pid')+'</span><span>'+(s.pid||'—')+'</span></div>'
+    +'<div class="kv"><span>'+t('detail.port')+'</span><span>'+(x.port||'embedded')+'</span></div><div class="kv"><span>'+t('detail.depends')+'</span><span>'+(x.dependsOn.join(', ')||'—')+'</span></div>'
+    +'<div class="kv"><span>'+t('detail.probe')+'</span><span>'+esc(s.probeMessage||'—')+'</span></div>'
+    +(s.lastError?'<div style="color:var(--err);font:11px var(--mono);margin-top:8px">'+esc(s.lastError)+'</div>':'')
+    +'<div class="d-sec"><div class="d-sec-t">DESCRIPTOR</div><pre class="code" style="white-space:pre-wrap">'+esc(yaml)+'</pre></div>'
+    +'<div class="d-sec"><div class="d-sec-t">LOG TAIL</div><pre class="code" style="white-space:pre-wrap;color:var(--fg-muted)">'+esc(s.logs.slice(-12).join('\n')||t('detail.logsEmpty'))+'</pre></div>'
+    +'<div class="d-acts">'+(x.installed?'<button class="primary sm" id="d-toggle" '+(s.status==='STARTING'||s.status==='STOPPING'?'disabled':'')+'>'+t(s.status==='RUNNING'?'btn.stop':'btn.start')+'</button>':'<button class="sm" disabled>'+t('btn.notInstalled')+'</button>')
+    +(x.adminUrl?'<a href="'+x.adminUrl+'" target="_blank" style="text-decoration:none"><button class="sm">'+t('btn.console')+'</button></a>':'')+'</div></div>';
+  $('d-close').onclick=()=>{detailId=null;render()};
+  const tg=$('d-toggle');if(tg)tg.onclick=()=>post('/api/services/'+encodeURIComponent(x.id)+(s.status==='RUNNING'?'/stop':'/start'));
+}
+function openDetail(id){detailId=id;render()}
+async function scanLocal(){
+  try{
+    const r=await api('/api/scan');
+    const box=$('modal-box');
+    box.innerHTML='<h3>'+t('scan.title')+'</h3><p class="muted" style="font-size:12.5px">'+t('scan.desc')+'</p>'
+      +'<table class="tbl" style="margin-top:12px"><thead><tr><th>'+t('scan.found')+'</th><th>'+t('scan.kind')+'</th><th>'+t('th.status')+'</th><th>'+t('scan.managed')+'</th></tr></thead><tbody>'
+      +(r.services.length?r.services.map(x=>'<tr><td class="num" title="'+esc(x.path||'')+'">'+esc(x.serviceName)+'</td><td class="muted">'+esc(x.kind||'')+'</td><td>'+esc(x.status)+'</td><td class="muted">'+esc(x.managedId||'—')+'</td></tr>').join(''):'<tr><td colspan="4" class="muted">'+t('scan.none')+'</td></tr>')
+      +'</tbody></table><div class="row"><button id="m-close">'+t('btn.close')+'</button></div>';
+    $('modal-mask').classList.add('show');$('m-close').onclick=()=>$('modal-mask').classList.remove('show');
+  }catch(e){toast(t('toast.scanFailed',{msg:e.message}))}
+}
+function openAddModal(){
+  const box=$('modal-box');
+  box.innerHTML='<h3>'+t('add.title')+'</h3><div class="fg">'
+    +'<div><label>id</label><input id="f-id" placeholder="'+esc(t('add.idPlaceholder'))+'"></div><div><label>'+t('add.name')+'</label><input id="f-name" placeholder="'+esc(t('add.namePlaceholder'))+'"></div>'
+    +'<div><label>'+t('add.backend')+'</label><select id="f-backend"><option value="local-process">local-process</option><option value="windows-service">windows-service</option><option value="systemd">systemd</option><option value="docker">docker</option><option value="embedded">embedded</option></select></div>'
+    +'<div><label>'+t('add.port')+'</label><input id="f-port" type="number" placeholder="9876"></div>'
+    +'<div><label>'+t('add.serviceName')+'</label><input id="f-svc"></div><div><label>'+t('add.home')+'</label><input id="f-home"></div>'
+    +'<div style="grid-column:span 2"><label>'+t('add.start')+'</label><input id="f-start"></div></div>'
+    +'<div class="row"><button id="m-cancel">'+t('btn.cancel')+'</button><button class="primary" id="m-save">'+t('btn.save')+'</button></div>';
+  $('modal-mask').classList.add('show');
+  $('m-cancel').onclick=()=>$('modal-mask').classList.remove('show');
+  $('m-save').onclick=async()=>{
+    const body={id:$('f-id').value.trim(),name:$('f-name').value.trim(),backend:$('f-backend').value,
+      port:+$('f-port').value||0,serviceName:$('f-svc').value.trim()||null,home:$('f-home').value.trim(),start:$('f-start').value.trim()};
+    try{await api('/api/registry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      $('modal-mask').classList.remove('show');toast(t('toast.registered',{id:body.id}));await refresh()}
+    catch(e){toast(t('toast.saveFailed',{msg:e.message}))}
+  };
+}
+function paletteItems(q){
+  const items=[];
+  state?.services.forEach(s=>items.push({t:s.descriptor.name+' · '+s.descriptor.id,s:t('pal.serviceStatus',{status:s.status}),run:()=>openDetail(s.descriptor.id),keys:t('pal.keyDetail'),act:s.status==='RUNNING'?['stop','/stop']:['start','/start']}));
+  [['services','g s'],['scenes','g c'],['topology','g t'],['config','g l'],['blocks','g b'],['audit','g a'],['registry','g r']]
+    .forEach(([v,k])=>{const title=t('meta.'+v+'.t');items.push({t:title,s:t('pal.goTo',{title}),run:()=>{view=v;render()},keys:k})});
+  items.push({t:t('pal.startStack',{name:curScene()?.name||''}),s:'POST /api/stacks/'+scene+'/up',run:()=>post('/api/stacks/'+encodeURIComponent(scene)+'/up'),keys:'↵'});
+  items.push({t:t('pal.stopStack'),s:'POST /api/stacks/'+scene+'/down',run:()=>post('/api/stacks/'+encodeURIComponent(scene)+'/down'),keys:'↵'});
+  items.push({t:t('pal.scan'),s:'GET /api/scan',run:scanLocal,keys:'↵'});
+  return q?items.filter(x=>(x.t+x.s).toLowerCase().includes(q.toLowerCase())):items.slice(0,12);
+}
+function renderPalette(q){
+  palItems=paletteItems(q);palIdx=0;
+  $('pal-list').innerHTML=palItems.map((x,i)=>'<div class="pal-row '+(i?'':'cur')+'" data-p="'+i+'"><div class="t">'+esc(x.t)+'</div><div class="s">'+esc(x.s)+'</div><kbd>'+x.keys+'</kbd></div>').join('')||'<div class="pal-row"><div class="s">'+t('pal.noMatch')+'</div></div>';
+  $('pal-side').innerHTML='<div style="color:var(--fg);margin-bottom:8px">'+t('pal.panelTitle')+'</div><div>'+t('pal.panelHelp')+'</div>';
+  document.querySelectorAll('[data-p]').forEach(el=>el.onclick=()=>execPal(+el.dataset.p));
+}
+function openPalette(){$('pal-mask').classList.add('show');$('pal-q').value='';renderPalette('');setTimeout(()=>$('pal-q').focus(),20)}
+function closePalette(){$('pal-mask').classList.remove('show')}
+function execPal(i){const x=palItems[i];if(!x)return;closePalette();x.run()}
+$('pal-q').oninput=e=>renderPalette(e.target.value);
+$('cmdk-open').onclick=openPalette;$('pal-mask').onclick=e=>{if(e.target.id==='pal-mask')closePalette()};
+$('modal-mask').onclick=e=>{if(e.target.id==='modal-mask')$('modal-mask').classList.remove('show')};
+$('scene-sel').onchange=e=>{scene=e.target.value;render()};
+document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>{view=n.dataset.v;render()});
+$('btn-up').onclick=()=>post('/api/stacks/'+encodeURIComponent(scene)+'/up');
+$('btn-help').onclick=openPalette;
+$('btn-lang').onclick=async()=>{await I18n.toggle();I18n.applyStatic();syncLabels();if(state)render();else $('conn').textContent=t('conn.connecting')};
+$('btn-collapse').onclick=()=>{const s=$('sidebar');s.classList.toggle('collapsed');syncLabels()};
+$('btn-mode').onclick=()=>{const r=document.documentElement;r.dataset.mode=r.dataset.mode==='dark'?'light':'dark';syncLabels()};
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('pal-mask').classList.contains('show')?closePalette():openPalette();return}
+  if($('pal-mask').classList.contains('show')){
+    if(e.key==='Escape'){closePalette();return}
+    if(e.key==='ArrowDown'){palIdx=Math.min(palItems.length-1,palIdx+1);document.querySelectorAll('.pal-row').forEach((el,i)=>el.classList.toggle('cur',i===palIdx));return}
+    if(e.key==='ArrowUp'){palIdx=Math.max(0,palIdx-1);document.querySelectorAll('.pal-row').forEach((el,i)=>el.classList.toggle('cur',i===palIdx));return}
+    if(e.key==='Enter'){execPal(palIdx);return}
+  }
+  if(e.key==='Escape'&&$('modal-mask').classList.contains('show')){$('modal-mask').classList.remove('show');return}
+  if(e.key==='Escape'&&detailId){detailId=null;render();return}
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==='?'){openPalette();return}
+  if(e.key==='g'){window._g=Date.now();return}
+  if(window._g&&Date.now()-window._g<1200){window._g=null;const map={s:'services',c:'scenes',t:'topology',l:'config',b:'blocks',a:'audit',r:'registry'};if(map[e.key.toLowerCase()]){view=map[e.key.toLowerCase()];render()}}
+});
+const es=new EventSource('/api/events');
+es.addEventListener('mwhub',e=>{try{const ev=JSON.parse(e.data);eventLog.unshift(ev);if(['state','event'].includes(ev.type))refresh()}catch(_){}});
+es.onopen=()=>{$('conn').textContent=t('conn.sseConnected')};
+es.onerror=()=>{$('conn').textContent=t('conn.sseReconnecting')};
+syncLabels();
+refresh();
+</script>
+</body>
+</html>

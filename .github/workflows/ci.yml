@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B -ntp verify
+
+      - name: Upload jar (ubuntu only)
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: middleware-hub-jar
+          path: target/middleware-hub-*.jar
+          if-no-files-found: error
+
+  i18n:
+    name: i18n dictionaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check dictionaries are in sync
+        run: node scripts/check-i18n.js
+
+  docker:
+    name: Docker image smoke test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t middleware-hub:ci .
+
+      - name: Run container and probe /api/health
+        run: |
+          docker run -d --name mwhub -p 127.0.0.1:9080:9080 middleware-hub:ci
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:9080/api/health; then
+              echo
+              echo "container healthy after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "container did not become healthy in time"
+          docker logs mwhub
+          exit 1
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f mwhub || true

@@ -1,0 +1,28 @@
+# Defaults are safe for local use and contain no machine-specific paths.
+server:
+  # Local-only by design: see SECURITY.md before changing this address.
+  address: 127.0.0.1
+  port: 9080
+
+spring:
+  application:
+    name: middleware-hub
+  jackson:
+    default-property-inclusion: non_null
+
+mwhub:
+  # Shipped templates (committed to git)
+  registry-path: registry/middlewares.yaml
+  # Machine-specific descriptors (git-ignored); overrides registry-path by id
+  local-registry-path: registry/middlewares.local.yaml
+  # Descriptors added from the UI
+  user-registry-path: ${user.home}/.mwhub/user-registry.yaml
+  db-path: ${user.home}/.mwhub/mwhub.db
+  log-dir: ${user.home}/.mwhub/logs
+  # Optional: restrict directory scanning to specific roots
+  # scan-roots:
+  #   - ${user.home}/dev
+  #   - /opt
+  command-timeout-ms: 15000
+  health-timeout-ms: 15000
+  health-retries: 3

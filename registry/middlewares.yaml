@@ -1,0 +1,171 @@
+# Middleware Hub · default registry (shipped with the repository, safe to commit)
+#
+# This file intentionally contains NO machine-specific paths.
+# Your installed services belong in one of:
+#   - registry/middlewares.local.yaml   (git-ignored, per checkout)
+#   - ~/.mwhub/user-registry.yaml       (written by the UI "登记 descriptor")
+#
+# `templates` are uninstalled descriptors used as starting points. Set
+# installed: true and fill in home / composeFile / serviceName once installed.
+
+version: "1.0"
+
+defaults:
+  bindHost: 127.0.0.1
+  healthTimeoutMs: 15000
+  healthRetries: 3
+
+services: []
+
+templates:
+  - id: mysql
+    name: MySQL
+    category: 数据库
+    version: "8.x"
+    backend: docker
+    port: 3306
+    composeFile: deploy/docker-compose.yml
+    composeService: mysql
+    healthCheck: { type: tcp }
+    dependsOn: []
+    configTemplate: |
+      spring.datasource.url: jdbc:mysql://127.0.0.1:3306/your_db
+      spring.datasource.username: root
+
+  - id: redis
+    name: Redis
+    category: 缓存
+    version: "7.x"
+    backend: docker
+    port: 6379
+    composeFile: deploy/docker-compose.yml
+    composeService: redis
+    healthCheck: { type: tcp }
+    dependsOn: []
+    configTemplate: |
+      spring.data.redis.host: 127.0.0.1
+      spring.data.redis.port: 6379
+
+  - id: nacos
+    name: Nacos
+    category: 注册配置
+    version: "2.x"
+    backend: docker
+    port: 8848
+    composeFile: deploy/docker-compose.yml
+    composeService: nacos
+    healthCheck:
+      type: http
+      url: http://127.0.0.1:8848/nacos/v1/ns/operator/metrics
+      expectStatus: 200
+    dependsOn: []
+    adminUrl: http://127.0.0.1:8848/nacos
+    configTemplate: |
+      spring.cloud.nacos.server-addr: 127.0.0.1:8848
+
+  - id: kafka
+    name: Kafka
+    category: 消息队列
+    version: "3.x (KRaft)"
+    backend: docker
+    port: 9092
+    composeFile: deploy/docker-compose.yml
+    composeService: kafka
+    healthCheck: { type: tcp }
+    dependsOn: []
+    configTemplate: |
+      spring.kafka.bootstrap-servers: 127.0.0.1:9092
+
+  - id: elasticsearch
+    name: Elasticsearch
+    category: 搜索
+    version: "8.x"
+    backend: docker
+    port: 9200
+    composeFile: deploy/docker-compose.yml
+    composeService: elasticsearch
+    healthCheck:
+      type: http
+      url: http://127.0.0.1:9200/_cluster/health
+      expectStatus: 200
+    dependsOn: []
+    configTemplate: |
+      spring.elasticsearch.uris: http://127.0.0.1:9200
+
+  - id: seata
+    name: Seata
+    category: 分布式事务
+    version: "1.7.x"
+    backend: docker
+    port: 8091
+    composeFile: deploy/docker-compose.yml
+    composeService: seata
+    healthCheck: { type: tcp }
+    dependsOn: [nacos, mysql]
+    configTemplate: |
+      seata.server-addr: 127.0.0.1:8091
+
+  - id: xxl-job
+    name: XXL-JOB
+    category: 任务调度
+    version: "2.4.x"
+    backend: docker
+    port: 8080
+    composeFile: deploy/docker-compose.yml
+    composeService: xxl-job-admin
+    healthCheck:
+      type: http
+      url: http://127.0.0.1:8080/xxl-job-admin/actuator/health
+      expectStatus: 200
+    dependsOn: [mysql]
+    adminUrl: http://127.0.0.1:8080/xxl-job-admin
+    configTemplate: |
+      xxl.job.admin.addresses: http://127.0.0.1:8080/xxl-job-admin
+
+  - id: nginx
+    name: Nginx
+    category: 网关
+    version: "1.x"
+    backend: local-process
+    port: 80
+    healthCheck: { type: tcp }
+    dependsOn: []
+    configTemplate: |
+      # 反向代理与静态资源入口
+
+  - id: tomcat
+    name: Tomcat
+    category: Web 容器
+    version: "9.x"
+    backend: local-process
+    port: 8080
+    healthCheck: { type: tcp }
+    dependsOn: []
+    configTemplate: |
+      server.port: 8080
+
+  - id: dubbo-admin
+    name: Dubbo Admin
+    category: 服务治理
+    version: "3.x"
+    backend: docker
+    port: 8081
+    composeFile: deploy/docker-compose.yml
+    composeService: dubbo-admin
+    healthCheck: { type: tcp }
+    dependsOn: [nacos]
+    adminUrl: http://127.0.0.1:8081
+    configTemplate: |
+      dubbo.registry.address: nacos://127.0.0.1:8848
+
+# Example stacks. They reference templates above; install the ones you need
+# (or add your own local descriptors) and they become runnable.
+stacks:
+  - id: basic-dev
+    name: 基础本地栈
+    description: 大多数单体/微服务本地开发的最小依赖
+    services: [mysql, redis]
+  - id: microservice-dev
+    name: 微服务全链路栈
+    description: 注册中心、消息、搜索、事务与调度
+    services: [mysql, redis, nacos, kafka, elasticsearch, seata, xxl-job]

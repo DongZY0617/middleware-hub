@@ -1,0 +1,15 @@
+# Build output
+target/
+# Version control and CI
+.git/
+.github/
+# Local-only machine state (never bake into the image)
+registry/middlewares.local.yaml
+registry/middlewares.local.example.yaml
+docs/local/
+*.log
+*.db
+# Development artefacts
+prototype/
+mh_*.js
+*.mjs

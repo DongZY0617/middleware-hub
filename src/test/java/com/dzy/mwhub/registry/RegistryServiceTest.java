@@ -1,0 +1,111 @@
+package com.dzy.mwhub.registry;
+
+import com.dzy.mwhub.config.MwhubProperties;
+import com.dzy.mwhub.model.Descriptor;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RegistryServiceTest {
+    @TempDir
+    Path tmp;
+
+    @Test
+    void localRegistryOverridesShippedDefaults() throws Exception {
+        Path base = tmp.resolve("base.yaml");
+        Files.writeString(base, """
+                services: []
+                templates:
+                  - id: mysql
+                    name: MySQL
+                    backend: docker
+                    port: 3306
+                    healthCheck: { type: tcp }
+                  - id: redis
+                    name: Redis
+                    backend: docker
+                    port: 6379
+                    healthCheck: { type: tcp }
+                stacks:
+                  - id: basic
+                    name: Basic
+                    services: [mysql, redis]
+                """);
+        Path local = tmp.resolve("local.yaml");
+        Files.writeString(local, """
+                services:
+                  - id: mysql
+                    name: MySQL
+                    backend: windows-service
+                    installed: true
+                    serviceName: MySQL84
+                    port: 3306
+                    healthCheck: { type: cli, command: "mysqladmin ping", expect: "alive" }
+                stacks:
+                  - id: basic
+                    name: Basic (local)
+                    services: [mysql]
+                """);
+
+        MwhubProperties props = new MwhubProperties();
+        props.setRegistryPath(base.toString());
+        props.setLocalRegistryPath(local.toString());
+        props.setUserRegistryPath(tmp.resolve("user.yaml").toString());
+
+        RegistryService registry = new RegistryService(props);
+        registry.load();
+
+        assertTrue(registry.get("mysql").isInstalled());
+        assertEquals("windows-service", registry.get("mysql").getBackend());
+        assertFalse(registry.get("redis").isInstalled());
+        assertEquals("Basic (local)", registry.stacks().get("basic").getName());
+        assertEquals(List.of("mysql"), registry.stacks().get("basic").getServices());
+    }
+
+    @Test
+    void addedDescriptorIsPersistedToUserRegistry() throws Exception {
+        Path base = tmp.resolve("base.yaml");
+        Files.writeString(base, "services: []\ntemplates: []\nstacks: []\n");
+        Path user = tmp.resolve("user.yaml");
+
+        MwhubProperties props = new MwhubProperties();
+        props.setRegistryPath(base.toString());
+        props.setLocalRegistryPath(tmp.resolve("none.yaml").toString());
+        props.setUserRegistryPath(user.toString());
+
+        RegistryService first = new RegistryService(props);
+        first.load();
+        Descriptor d = new Descriptor();
+        d.setId("rocketmq");
+        d.setName("RocketMQ");
+        d.setBackend("local-process");
+        d.setPort(9876);
+        first.add(d);
+        assertTrue(Files.exists(user));
+
+        RegistryService second = new RegistryService(props);
+        second.load();
+        assertNotNull(second.get("rocketmq"));
+        assertEquals(9876, second.get("rocketmq").getPort());
+    }
+
+    @Test
+    void rejectsUnknownBackend() {
+        MwhubProperties props = new MwhubProperties();
+        props.setRegistryPath(tmp.resolve("none.yaml").toString());
+        props.setLocalRegistryPath(tmp.resolve("none2.yaml").toString());
+        props.setUserRegistryPath(tmp.resolve("user.yaml").toString());
+        RegistryService registry = new RegistryService(props);
+        registry.load();
+        Descriptor d = new Descriptor();
+        d.setId("x");
+        d.setName("X");
+        d.setBackend("magic");
+        assertThrows(IllegalArgumentException.class, () -> registry.add(d));
+    }
+}

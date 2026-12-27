@@ -1,0 +1,29 @@
+# build output
+target/
+*.jar.original
+
+# machine-specific registry & notes (never commit personal paths)
+registry/middlewares.local.yaml
+registry/middlewares.local.yml
+docs/local/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# logs & local data
+*.log
+logs/
+data/
+.mwhub/
+node_modules/
+
+# Local scratch directories
+.tmp-*/
+
+# Demo runtime state
+scripts/demo/.demo*
+docs/screenshots/_*
